@@ -1,0 +1,182 @@
+import AppKit
+import EventKit
+import SwiftUI
+
+/// Draws every state to PNGs and tests the logic, without opening a window or making a sound.
+@MainActor func check(_ folder: String) {
+    let lid = Lid()
+    print("lid turns", [100, 95, 90, 84, 60, 30, 5, 30, 60, 100, 102, 99, 103].map { lid.turn(Double($0)) })
+    for (i, shown) in [0, 0.12, 0.25, 0.4, 0.55, 0.7, 0.85, 0.97, 1].enumerated() {
+        if let image = Painting.shared.still(shown) { savePNG(image, folder + "/opening-\(i).png") } else { print("FAIL painting"); break }
+    }
+    if let image = Painting.shared.still(1, 2940, 1912) { savePNG(image, folder + "/wall.png") }
+    // Every picture and both kinds of weather.
+    func turn(_ name: String, _ art: NSImage? = nil) {
+        Painting.shared.swap(name, art)
+    }
+    for (name, kind) in [("dawn", Sky.Fall.none), ("day", .rain), ("sunset", .none), ("night", .snow), ("night", .rain)] {
+        turn(name)
+        Painting.shared.air = (kind, 0.8)
+        if let image = Painting.shared.still(1, 2940, 1912) { savePNG(image, folder + "/pic-\(name)-\(kind).png") }
+        if name != "night", let image = Painting.shared.still(0.4) { savePNG(image, folder + "/half-\(name).png") }
+    }
+    Painting.shared.air = (.none, 0)
+    if let art = option("--art").flatMap(NSImage.init(contentsOfFile:)) {
+        turn("album", art)
+        if let image = Painting.shared.still(1) { savePNG(image, folder + "/pic-album.png") }
+        if let image = Painting.shared.still(0.4) { savePNG(image, folder + "/half-album.png") }
+    }
+    // The whole desktop moving, with a stand-in picture instead of the real screen.
+    if let image = option("--desktop").flatMap(NSImage.init(contentsOfFile:))?.cgImage(forProposedRect: nil, context: nil, hints: nil), let desktop = Painting.shared.texture(of: image) {
+        for shown in [0.3, 0.7, 1] { if let image = Painting.shared.still(shown, desktop: desktop) { savePNG(image, folder + "/desktop-\(Int(shown * 100)).png") } }
+    }
+    print("name", Painting.shared.name)
+
+    // The day, the weather, the words and the calls.
+    let midnight = Calendar.current.startOfDay(for: Date()), rise = midnight.addingTimeInterval(7.3 * 3600), set = midnight.addingTimeInterval(16.55 * 3600)
+    print("phases", [1, 6.5, 6.8, 9, 9.5, 12, 15.2, 15.5, 17, 17.5, 23].map { "\($0) " + Sky.phase(midnight.addingTimeInterval($0 * 3600), rise, set) })
+    print("weather", [0, 3, 61, 65, 73, 95].map { "\(Sky.fall($0))" })
+    let words = Lyrics.parse("[00:01.50] One\n[00:04.00] Two\n[00:06.00]\n[ar: x]\n[01:02.25] Three")
+    print("lyrics", words.count, [0, 2, 5, 7, 63].map { Lyrics.current(words, $0) }, Lyrics.plain("Help! - Remastered 2009"), Lyrics.plain("Stay (feat. Someone)"), Lyrics.plain("Yes / No"))
+    print("links", ["Room 4\nhttps://us02web.zoom.us/j/123?pwd=ab", "https://meet.google.com/abc-defg-hij", "https://example.com/zoom.us/j/1", "https://zoom.us.evil.com/j/1"].map { Agenda.link(in: $0)?.absoluteString ?? "none" })
+    let voice = Theremin.Voice()
+    voice.pitch = 440; voice.loud = 1
+    let wave = (0..<44100).map { _ in voice.next(44100) }
+    let crossings = zip(wave[22050...], wave[22051...]).filter { $0 < 0 && $1 >= 0 }.count
+    print("lid notes", [35, 60, 90, 130].map { Theremin.pitch($0).rounded() }, "peak", wave.map(abs).max()!, "pitch", crossings * 2)
+    print("power", Charger.state(), "calendar", EKEventStore.authorizationStatus(for: .event).rawValue, "screen", CGPreflightScreenCaptureAccess())
+    print("menu bar", MenuStrip.windows().filter { $0.layer == 24 || $0.layer == 25 }.map { "\($0.layer) \($0.frame)" })
+    var shown = 0.0, frames = 0
+    while shown < 0.9995, frames < 600 { shown = Opening.next(shown, 1, 1 / 60); frames += 1 }
+    print("opening takes", Double(frames) / 60, "s; stands", [0, 12, 30, 45, 60, 78, 110].map { (Opening.stand($0) * 100).rounded() / 100 })
+    print("opening starts", Opening.starts(from: 100, to: 60), Opening.starts(from: 30, to: 55), "stays away", Opening.starts(from: 67, to: 60), Opening.starts(from: 90, to: 110))
+    let everything = ImageRenderer(content: EverythingView {}.background(Color(red: 0.93, green: 0.94, blue: 0.95)).environment(\.colorScheme, .light)); everything.scale = 2
+    if let image = everything.cgImage { savePNG(image, folder + "/everything.png") }
+    let more = ImageRenderer(content: EverythingView(tab: 1) {}.background(Color(red: 0.93, green: 0.94, blue: 0.95)).environment(\.colorScheme, .light)); more.scale = 2
+    if let image = more.cgImage { savePNG(image, folder + "/extras.png") }
+    if let wall = Painting.shared.still(1, 2940, 1912)?.cropping(to: CGRect(x: 0, y: 0, width: 2940, height: 66)) {
+        Lyrics.shared.line = "Is this the real life? Is this just fantasy?"
+        Agenda.shared.next = .init(title: "AP Calculus review", start: Date().addingTimeInterval(700), end: Date().addingTimeInterval(4000), call: URL(string: "https://zoom.us/j/1"))
+        let strip = ImageRenderer(content: StripView(wall: wall, scale: 2, room: 545, height: 33).frame(width: 1144, height: 33)); strip.scale = 2
+        if let image = strip.cgImage { savePNG(image, folder + "/strip.png") }
+        Agenda.shared.next = nil
+    }
+    print("usage", Usage.fetch().map { "\($0.id) \($0.used) \($0.countdown(Date()))" })
+    print("lid", Lid.shared.open(), Lid.shared.read() ?? -1)
+
+    func good(_ name: String, _ ok: Bool, _ note: Any = "") { print(ok ? "ok  " : "FAIL", name, note) }
+    // The wall's dressing, the moon and the drums.
+    func date(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 12) -> Date { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "UTC")!; return c.date(from: DateComponents(year: y, month: m, day: d, hour: h))! }
+    good("full moons", [date(2024, 1, 25, 18), date(2025, 1, 13, 22), date(2026, 3, 3, 12)].allSatisfy { abs(Moon.phase($0) - 0.5) < 0.03 }, Moon.phase(Date()))
+    good("new moon", { let p = Moon.phase(date(2024, 4, 8, 18)); return p < 0.03 || p > 0.97 }())
+    let now = Date(), soon = Calendar.current.date(byAdding: .day, value: 12, to: now)!
+    good("plaque", Dressing.words("countdown", "night", nil, "winter break", soon, now) == ["12 days until winter break"]
+         && Dressing.words("countdown", "night", nil, "break", now, now) == ["break is today"] && Dressing.words("countdown", "night", nil, "break", now.addingTimeInterval(-3 * 86400), now)[0] == "Fishermen at Sea"
+         && Dressing.words("off", "night", nil, "", now, now).isEmpty)
+    var hits = 0
+    var sound = (0..<48000 * 10).map { i -> Float in
+        let t = Double(i) / 48000, k = t.truncatingRemainder(dividingBy: 0.5)   // 120 beats a minute, with a held chord on top.
+        let round = 2 * Double.pi, kick: Double = 0.7 * sin(round * 60 * k) * exp(-k * 18)
+        let chord: Double = 0.12 * sin(round * 440 * t), bass: Double = 0.05 * sin(round * 82 * t)
+        return Float(kick + chord + bass)
+    }
+    func listen(_ s: [Float]) -> Int { var d = Drums(), n = 0; stride(from: 0, to: s.count, by: 960).forEach { i in s[i..<min(i + 960, s.count)].withUnsafeBufferPointer { if d.hear($0, rate: 48000) != nil { n += 1 } } }; return n }
+    hits = listen(sound); good("drums at 120", (18...21).contains(hits), hits)
+    sound = (0..<48000 * 10).map { (i: Int) -> Float in let t = Double(i) / 48000; return Float(0.3 * sin(2 * Double.pi * 82 * t)) }; good("a held note isn't a beat", listen(sound) <= 1, listen(sound))
+    Painting.shared.swap("night", nil)
+    for (name, words, beat, moon) in [("dressed", ["Fishermen at Sea", "J. M. W. Turner, 1796"], 0.0, 0.5), ("crescent", ["12 days until winter break"], 1.0, 0.12), ("half-moon", ["Song title", "Artist"], 0.0, 0.75)] {
+        Painting.shared.dressing = Dressing.picture(words).flatMap(Painting.shared.texture(of:))
+        Painting.shared.pretend = (beat, moon)
+        if let image = Painting.shared.still(1, 2940, 1912) { savePNG(image, folder + "/\(name).png") }
+    }
+    if let image = Painting.shared.still(0.55) { savePNG(image, folder + "/dressed-half.png") }
+    Painting.shared.pretend = nil; Painting.shared.dressing = nil
+
+    // Throwing and the wheel.
+    let area = CGRect(x: 0, y: 0, width: 1470, height: 923)
+    good("throws", Throw.landing(.init(dx: -2500, dy: 200), in: area) == CGRect(x: 0, y: 0, width: 735, height: 923) && Throw.landing(.init(dx: 100, dy: 3000), in: area) == area
+         && Throw.landing(.init(dx: 2000, dy: 2000), in: area) == CGRect(x: 735, y: 461.5, width: 735, height: 461.5) && Throw.landing(.init(dx: 700, dy: 0), in: area) == nil && Throw.landing(.init(dx: 0, dy: -3000), in: area) == nil)
+    good("wheel slots", Wheel.slot(0, 100, of: 8) == 0 && Wheel.slot(100, 0, of: 8) == 2 && Wheel.slot(0, -100, of: 8) == 4 && Wheel.slot(-100, 0, of: 8) == 6 && Wheel.slot(-30, 100, of: 8) == 0 && Wheel.slot(5, 5, of: 8) == nil)
+    let apps = Wheel.list()
+    print("wheel apps", apps.map(\.name))
+    Wheel.shared.pose(apps, 3)
+    let ring = ImageRenderer(content: WheelView().background(Color(red: 0.45, green: 0.62, blue: 0.80))); ring.scale = 2
+    if let image = ring.cgImage { savePNG(image, folder + "/wheel.png") }
+    Ask.shared.pose("Why is the sky blue?", "Air scatters short wavelengths of sunlight far more than long ones, so blue light reaches your eyes from every direction while red mostly passes straight through.")
+    let plate = ImageRenderer(content: AskView(still: true).background(Color(white: 0.8))); plate.scale = 2
+    if let image = plate.cgImage { savePNG(image, folder + "/ask.png") }
+    let third = ImageRenderer(content: EverythingView(tab: 2) {}.background(Color(red: 0.93, green: 0.94, blue: 0.95)).environment(\.colorScheme, .light)); third.scale = 2
+    if let image = third.cgImage { savePNG(image, folder + "/wheel-tab.png") }
+
+    // The clipboard, on a private one so the real one isn't touched.
+    let board = NSPasteboard(name: .init("pip.check.\(UUID().uuidString)")), clips = Clips(board)
+    func put(_ words: String, _ extra: [String] = []) {
+        board.clearContents()
+        let item = NSPasteboardItem()
+        item.setString(words, forType: .string)
+        extra.forEach { item.setData(Data(), forType: .init($0)) }
+        board.writeObjects([item]); clips.look()
+    }
+    func expect(_ name: String, _ good: Bool) { print(good ? "ok  " : "FAIL", name) }
+    put("one"); put("https://example.com/a?b=c"); put("two\n  lines")
+    expect("newest first", clips.all.map(\.title) == ["two lines", "https://example.com/a?b=c", "one"] && clips.all[1].kind == .link)
+    put("hunter2", ["org.nspasteboard.ConcealedType"]); put("gone soon", ["org.nspasteboard.TransientType"])
+    expect("passwords skipped", clips.all.count == 3)
+    expect("vault apps skipped", { board.clearContents(); board.setString("x", forType: .string)
+        return Clips.read(board, from: "com.1password.1password", named: "") == nil && Clips.read(board, from: "com.apple.Passwords", named: "") == nil && Clips.read(board, from: "com.apple.Notes", named: "") != nil }())
+    clips.look(); put("one"); expect("copying again moves up", clips.all.first?.title == "one" && clips.all.filter { $0.title == "one" }.count == 1)
+    let lines = clips.all.first { $0.title == "two lines" }!
+    clips.copy(lines); clips.look()
+    expect("comes back whole", board.string(forType: .string) == "two\n  lines" && clips.all.first?.id == lines.id && clips.all.count == 4)
+    board.clearContents(); board.writeObjects([URL(fileURLWithPath: "/Applications/Raycast.app") as NSURL, URL(fileURLWithPath: "/Applications/Spotify.app") as NSURL]); clips.look()
+    expect("files", clips.all.first?.kind == .files && clips.all.first?.title == "Raycast.app and 1 more")
+    board.clearContents(); board.writeObjects([NSWorkspace.shared.icon(forFile: "/Applications/Raycast.app")]); clips.look()
+    expect("picture", clips.all.first?.kind == .image && clips.all.first?.picture != nil)
+    let photo = NSImage(size: NSSize(width: 300, height: 200), flipped: false) { NSColor.orange.setFill(); $0.fill(); return true }
+    board.clearContents(); board.writeObjects([photo]); clips.look()
+    expect("photo", clips.all.first?.kind == .image); print(clips.all.first?.title ?? "")
+    let picture = clips.all[0]
+    clips.copy(picture); expect("picture comes back", NSImage(pasteboard: board) != nil)
+    put("A much longer piece of copied text that runs on past the end of the row so it has to be cut off somewhere")
+    let page = clips.all
+    for i in 1...30 { put("item \(i)") }
+    expect("stops at 20", clips.all.count == 20 && clips.all.first?.title == "item 30")
+    clips.clear(); expect("clears", clips.all.isEmpty)
+    board.releaseGlobally()
+
+    // Gestures.
+    func run(_ name: String, _ want: [Gesture], _ sights: [(Double, Double, Bool)?]) {
+        var logic = GestureLogic(), got: [Gesture] = []
+        for (i, s) in sights.enumerated() {
+            let t = 100 + Double(i) * 0.1
+            if let g = logic.feed(s.map { .init(t: t, x: $0.0, y: $0.1, open: $0.2) }, at: t) { got.append(g) }
+        }
+        print(got == want ? "ok  " : "FAIL", name, got)
+    }
+    let gone = [(Double, Double, Bool)?](repeating: nil, count: 6)
+    run("still palm", [.palm], (0..<30).map { _ in (0.5, 0.5, true) })
+    run("fist", [], (0..<30).map { _ in (0.5, 0.5, false) })
+    run("palm twice", [.palm, .palm], (0..<12).map { _ in (0.5, 0.5, true) } + gone + (0..<12).map { _ in (0.5, 0.5, true) })
+    run("swipe to user's right", [.right], (0..<6).map { (0.8 - Double($0) * 0.12, 0.5, true) } + gone)
+    run("swipe to user's left", [.left], (0..<6).map { (0.2 + Double($0) * 0.12, 0.5, true) } + gone)
+    run("slow drift", [], (0..<30).map { (0.2 + Double($0) * 0.02, 0.5, true) })
+    print(Filed.message("Images/Screenshots/a.png", added: 1), "|", Filed.message("x", added: 3))
+
+    // Island pages.
+    let notch = CGSize(width: 179, height: 32), island = Island.shared
+    func shot(_ name: String) {
+        let view = IslandView(notch: notch, still: true).frame(width: 510, height: 230).background(Color(red: 0.45, green: 0.62, blue: 0.80))
+        let r = ImageRenderer(content: view); r.scale = 2
+        if let image = r.cgImage { savePNG(image, folder + "/island-\(name).png") }
+    }
+    Usage.shared.rows = [.init(id: "5-hour", used: 30), .init(id: "Weekly", used: 54), .init(id: "Fable", used: 88, reset: Date().addingTimeInterval(61_000))]
+    Usage.shared.rows[0].reset = Date().addingTimeInterval(9000); Usage.shared.rows[1].reset = Date().addingTimeInterval(61_000)
+    Usage.shared.updated = Date()
+    Filed.shared.recent = ["Images/Screenshots/Screenshot 2026-12-22 6.00 PM - A long name for a file here.png", "Installers/Something.dmg"]
+    island.notice = .init(icon: "tray.and.arrow.down.fill", text: "Filed in Screenshots"); shot("notice"); island.notice = nil
+    island.open = true; shot("empty")
+    Music.shared.track = .init(app: "Spotify", title: "A Fairly Long Song Title That Needs Trimming", artist: "Some Artist", playing: true, duration: 200, position: 80, at: Date())
+    shot("home"); Agenda.shared.next = .init(title: "AP Calculus review", start: Date().addingTimeInterval(700), end: Date().addingTimeInterval(4000), call: URL(string: "https://zoom.us/j/1")); shot("event"); Agenda.shared.next = nil; island.page = .settings; shot("settings"); island.page = .downloads; shot("downloads"); island.page = .clips; shot("clips-empty"); Clips.shared.show(page); shot("clips"); Clips.shared.clear(); island.page = .shelf; shot("shelf")
+    ["/Applications/Spotify.app", "/Applications/Raycast.app"].forEach { island.hold(URL(fileURLWithPath: $0)) }; shot("held")
+    island.shelf = []; island.open = false; shot("playing"); Music.shared.track = nil; shot("idle"); island.countdown(25); shot("timer"); island.cancel()
+}

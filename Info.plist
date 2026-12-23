@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>Pip</string>
+<key>CFBundleDisplayName</key><string>Pip</string>
+<key>CFBundleIdentifier</key><string>local.shaunak.pip</string>
+<key>CFBundleExecutable</key><string>Pip</string>
+<key>CFBundleIconFile</key><string>Pip</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>1.2</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>LSMinimumSystemVersion</key><string>13.0</string>
+<key>LSUIElement</key><true/>
+<key>NSHighResolutionCapable</key><true/>
+<key>NSCameraUsageDescription</key><string>Pip looks for hand gestures so you can pause and skip music. Nothing is recorded or sent anywhere.</string>
+<key>NSAppleEventsUsageDescription</key><string>Pip shows the song that's playing and lets you pause and skip it.</string>
+<key>NSCalendarsUsageDescription</key><string>Pip shows your next event by the notch, with a button to join its call.</string>
+<key>NSCalendarsFullAccessUsageDescription</key><string>Pip shows your next event by the notch, with a button to join its call.</string>
+<key>NSLocationUsageDescription</key><string>Pip makes it rain or snow in the painting when it does outside. Only a rough spot, about 7 miles wide, is sent to the weather service.</string>
+<key>NSLocationWhenInUseUsageDescription</key><string>Pip makes it rain or snow in the painting when it does outside. Only a rough spot, about 7 miles wide, is sent to the weather service.</string>
+</dict></plist>
