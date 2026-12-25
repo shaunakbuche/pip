@@ -342,6 +342,15 @@ struct IslandView: View {
             HStack(spacing: 14) {
                 if usage.rows.isEmpty { Text("No Claude reading yet").font(.system(size: 11)).foregroundColor(.white.opacity(0.6)) }
                 ForEach(usage.rows) { MiniRing(row: $0) }
+                Button { usage.refresh() } label: {
+                    Group {
+                        if usage.asking { ProgressView().controlSize(.small).scaleEffect(0.6) }
+                        else { Image(systemName: "arrow.clockwise") }
+                    }
+                    .font(.system(size: 11, weight: .semibold)).foregroundColor(.white.opacity(0.7)).frame(width: 24, height: 24)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(Press()).disabled(usage.asking).help("Check Claude usage now").accessibilityLabel("Refresh Claude usage")
                 Spacer(minLength: 0)
                 if island.ends != nil {
                     Text(island.remaining).font(.system(size: 17, weight: .semibold, design: .rounded)).monospacedDigit()

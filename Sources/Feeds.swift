@@ -16,7 +16,7 @@ final class Usage: ObservableObject {
     @Published var rows: [Row] = []
     @Published var updated = Date.distantPast
     private var asked = Date.distantPast
-    private var asking = false
+    @Published private(set) var asking = false
     private var activity: NSObjectProtocol?
 
     var fresh: Bool { Date().timeIntervalSince(updated) < 600 }
@@ -30,6 +30,9 @@ final class Usage: ObservableObject {
         }
         ask()
     }
+
+    /// Asks Claude for the limits right now, for the refresh button. Ignored while a check is already running.
+    func refresh() { ask() }
 
     func poll(olderThan seconds: Double = 115) {
         let failed = asked > updated
