@@ -20,6 +20,7 @@ final class Settings: ObservableObject {
     @Published var plaque: String { didSet { save(plaque, "plaque") } }   // "title", "countdown" or "off".
     @Published var untilName: String { didSet { save(untilName, "untilName") } }
     @Published var throwing: Bool { didSet { save(throwing, "throwing") } }
+    @Published var dictate: Bool { didSet { save(dictate, "dictate") } }
     @Published var asking: Bool { didSet { save(asking, "asking") } }
     @Published var wheel: Bool { didSet { save(wheel, "wheel") } }
     @Published var wheelRunning: Bool { didSet { save(wheelRunning, "wheelRunning") } }
@@ -33,7 +34,7 @@ final class Settings: ObservableObject {
         // Gestures start off: they keep the camera and its green light on.
         d.register(defaults: ["wallpaper": true, "piano": true, "gestures": false, "tidy": true, "painting": "auto", "weather": "real",
                               "album": true, "lyrics": true, "agenda": true, "desktop": true, "clips": true,
-                              "beat": true, "moon": true, "plaque": "title", "untilName": "", "throwing": true, "asking": true, "wheel": true, "wheelRunning": false])
+                              "beat": true, "moon": true, "plaque": "title", "untilName": "", "throwing": true, "dictate": true, "asking": true, "wheel": true, "wheelRunning": false])
         wallpaper = d.bool(forKey: "wallpaper")
         piano = d.bool(forKey: "piano")
         gestures = d.bool(forKey: "gestures")
@@ -50,6 +51,7 @@ final class Settings: ObservableObject {
         plaque = d.string(forKey: "plaque") ?? "title"
         untilName = d.string(forKey: "untilName") ?? ""
         throwing = d.bool(forKey: "throwing")
+        dictate = d.bool(forKey: "dictate")
         asking = d.bool(forKey: "asking")
         wheel = d.bool(forKey: "wheel")
         wheelRunning = d.bool(forKey: "wheelRunning")

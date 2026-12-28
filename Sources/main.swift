@@ -37,6 +37,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
         s.$throwing.removeDuplicates().sink { $0 ? Throw.shared.start() : Throw.shared.stop() }.store(in: &bag)
         s.$wheel.removeDuplicates().sink { $0 ? Wheel.shared.start() : Wheel.shared.stop() }.store(in: &bag)
         s.$asking.removeDuplicates().sink { $0 ? Ask.shared.start() : Ask.shared.stop() }.store(in: &bag)
+        s.$dictate.removeDuplicates().sink { $0 ? Dictation.shared.start() : Dictation.shared.stop() }.store(in: &bag)
         if arguments.contains("--wheel") { DispatchQueue.main.asyncAfter(deadline: .now() + 3) { Wheel.shared.open() } }
         if arguments.contains("--ask") { DispatchQueue.main.asyncAfter(deadline: .now() + 6) { Ask.shared.open(); Ask.shared.question = "Why is the sky blue?"; Ask.shared.send() } }
         Lyrics.shared.start()

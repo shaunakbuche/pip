@@ -156,6 +156,7 @@ struct EverythingView: View {
             Group {
                 flip("Throw windows to the edges", $settings.throwing)
                 flip("Ask the painting (⌃⌥A)", $settings.asking)
+                flip("Hold Fn to dictate", $settings.dictate)
                 flip("Piano when the lid opens", $settings.piano)
                 flip("Windows move with the lid", $settings.desktop)
                 flip("Play the lid as an instrument", $theremin.on)

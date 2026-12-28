@@ -17,5 +17,7 @@
 <key>NSCalendarsUsageDescription</key><string>Pip shows your next event by the notch, with a button to join its call.</string>
 <key>NSCalendarsFullAccessUsageDescription</key><string>Pip shows your next event by the notch, with a button to join its call.</string>
 <key>NSLocationUsageDescription</key><string>Pip makes it rain or snow in the painting when it does outside. Only a rough spot, about 7 miles wide, is sent to the weather service.</string>
+<key>NSMicrophoneUsageDescription</key><string>Pip listens while you hold Fn so you can dictate. The sound is turned into text on this Mac and never saved.</string>
+<key>NSSpeechRecognitionUsageDescription</key><string>Pip turns what you say into text on this Mac.</string>
 <key>NSLocationWhenInUseUsageDescription</key><string>Pip makes it rain or snow in the painting when it does outside. Only a rough spot, about 7 miles wide, is sent to the weather service.</string>
 </dict></plist>
