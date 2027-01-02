@@ -72,6 +72,7 @@ struct EverythingView: View {
     private let columns = Array(repeating: GridItem(.fixed(72), spacing: 6), count: 4)
 
     @ObservedObject private var theremin = Theremin.shared
+    @ObservedObject private var keys = Keys.shared
     @State private var tab: Int
     @State private var making = false
     @State private var left = 60.0
@@ -163,6 +164,21 @@ struct EverythingView: View {
                 flip("Piano when the lid opens", $settings.piano)
                 flip("Windows move with the lid", $settings.desktop)
                 flip("Play the lid as an instrument", $theremin.on)
+            }
+            Divider()
+            Group {
+                flip("Mechanical keyboard sounds", $keys.on)
+                if keys.on {
+                    row("Switches") {
+                        Picker("Switches", selection: $keys.kind) { ForEach(Keys.kinds, id: \.0) { Text($0.1).tag($0.0) } }
+                    }
+                    HStack {
+                        Text("Key volume")
+                        Spacer()
+                        Slider(value: $keys.volume, in: 0.05...1) { Text("Key volume") } onEditingChanged: { if !$0 { keys.sample() } }
+                            .labelsHidden().controlSize(.small).frame(width: 130)
+                    }
+                }
             }
         }
         .font(.system(size: 13))

@@ -7,3 +7,4 @@ J. M. W. Turner, "The Fighting Temeraire", 1839, National Gallery. Wikimedia Com
 Frame: from "Horror und Delight-Turner-Fishermen at Sea DSC2299.jpg", Wikimedia Commons, public domain. Straightened and turned from gold to black.
 Wall: "Clay Plaster" by Poly Haven, CC0. Relit and painted black.
 Lyrics: lrclib.net. Weather and sunrise: open-meteo.com, CC BY 4.0.
+Keyboard sounds: Kailh Box Navy, NovelKeys Cream and Holy Panda switches from kbsim by Thomas Lai, github.com/tplai/kbsim, MIT License (keys-license.txt). Trimmed and evened out.

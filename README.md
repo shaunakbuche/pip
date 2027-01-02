@@ -35,6 +35,7 @@ Rest the pointer on the notch to open it.
 - **Throw windows:** flick a window while dragging it, and it glides to that half, corner or the full screen.
 - **Quiet menu bar:** app menus stay hidden until the pointer goes up there.
 - **Lid piano:** opening the lid plays the start of Für Elise.
+- **Mechanical keyboard:** typing clicks like real switches, with three kinds to pick from.
 - **Lid instrument:** tilt the screen to slide the note.
 - **Hand gestures:** hold up a palm to pause, swipe to skip. Off by default, because it uses the camera.
 
@@ -67,6 +68,7 @@ macOS asks for these the first time. Pip works without them, minus the feature.
 | Location | Rain, snow and the right sunrise |
 | Screen Recording | Moving your windows with the lid, and hearing the drums |
 | Accessibility | Throwing windows and window layouts |
+| Input Monitoring | Keyboard sounds and holding Fn to dictate |
 | Camera | Hand gestures |
 
 The app is signed for local use only, so macOS may ask again after each rebuild.
@@ -76,6 +78,7 @@ The app is signed for local use only, so macOS may ask again after each rebuild.
 - Tasks are saved on your Mac, in `~/Library/Application Support/Pip/tasks.json`, and never sent.
 - Clipboard history stays in memory and is gone when Pip quits. It skips anything a password manager marks as private.
 - Desktop pictures, sound and camera frames are used in the moment and never saved or sent.
+- The keyboard sounds only look at which kind of key moved. What you type is never saved or sent.
 - Song names go to [lrclib.net](https://lrclib.net) for lyrics.
 - Your location, rounded to about 7 miles, goes to [open-meteo.com](https://open-meteo.com) for weather.
 - Questions to the painting go to Claude through [Claude Code](https://claude.com/claude-code), if you have it installed and signed in. Usage limits come from there too.

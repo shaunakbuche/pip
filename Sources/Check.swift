@@ -143,6 +143,14 @@ import SwiftUI
         if let image = r.cgImage { savePNG(image, folder + "/\(name).png") }
     }
 
+    // The keyboard.
+    good("key rows", [18, 12, 0, 6, 123, 49, 36, 51].map { Keys.slot($0, down: true) } == Array(0...7) && [0, 49, 36, 51].map { Keys.slot($0, down: false) } == Array(8...11))
+    good("modifiers", Keys.modifier(56, .maskShift, []) == true && Keys.modifier(56, [], [56]) == false && Keys.modifier(60, .maskShift, [56, 60]) == false && Keys.modifier(63, .maskSecondaryFn, []) == nil)
+    for (kind, _) in Keys.kinds {
+        let all = KeySounds.read(kind), peaks = all.map { $0.map { b in (0..<Int(b.frameLength)).map { abs(b.floatChannelData![0][$0]) }.max() ?? 0 }.max() ?? 0 }
+        good("\(kind) switches", all.count == 12 && all.allSatisfy { $0.count == 3 } && peaks.allSatisfy { (0.05...0.9).contains($0) }, peaks)
+    }
+
     // The clipboard, on a private one so the real one isn't touched.
     let board = NSPasteboard(name: .init("pip.check.\(UUID().uuidString)")), clips = Clips(board)
     func put(_ words: String, _ extra: [String] = []) {

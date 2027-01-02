@@ -40,6 +40,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
         s.$dictate.removeDuplicates().sink { $0 ? Dictation.shared.start() : Dictation.shared.stop() }.store(in: &bag)
         if arguments.contains("--wheel") { DispatchQueue.main.asyncAfter(deadline: .now() + 3) { Wheel.shared.open() } }
         if arguments.contains("--ask") { DispatchQueue.main.asyncAfter(deadline: .now() + 6) { Ask.shared.open(); Ask.shared.question = "Why is the sky blue?"; Ask.shared.send() } }
+        Keys.shared.start()
         Lyrics.shared.start()
         Agenda.shared.start()
         MenuStrip.shared.start()
