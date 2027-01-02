@@ -1,6 +1,9 @@
 import AppKit
 import EventKit
+import ImageIO
+import PDFKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Draws every state to PNGs and tests the logic, without opening a window or making a sound.
 @MainActor func check(_ folder: String) {
@@ -119,6 +122,49 @@ import SwiftUI
     try? Data("broken".utf8).write(to: list)
     good("a broken file is set aside", Tasks(list).all.isEmpty && !FileManager.default.fileExists(atPath: list.path))
 
+    // Claude's hooks.
+    func hook(_ json: String, _ env: [String: String] = ["__CFBundleIdentifier": "com.apple.Terminal"]) -> Agents.Event? { Agents.read(Data(json.utf8), env) }
+    good("finished", hook(#"{"hook_event_name":"Stop","session_id":"a","cwd":"/Users/x/Code/site","background_tasks":[{"type":"shell","status":"running"}]}"#) == .init(session: "a", kind: .done, place: "site", app: "com.apple.Terminal"))
+    good("still has helpers out", hook(#"{"hook_event_name":"Stop","session_id":"a","cwd":"/x","background_tasks":[{"type":"subagent","status":"running"}]}"#) == nil)
+    good("needs an answer", hook(#"{"hook_event_name":"Notification","notification_type":"permission_prompt","session_id":"a","cwd":"/x/y"}"#)?.kind == .needs && hook(#"{"hook_event_name":"Notification","notification_type":"idle_prompt"}"#) == nil)
+    good("background runs are quiet", hook(#"{"hook_event_name":"Stop","session_id":"a"}"#, ["CLAUDE_CODE_ENTRYPOINT": "sdk-cli"]) == nil && hook("not json") == nil)
+    let desk = Agents()
+    desk.take(.init(session: "a", kind: .needs, place: "site", app: "term"), front: "other", now); desk.take(.init(session: "b", kind: .done, place: "app", app: "code"), front: "other", now)
+    good("waits until seen", desk.waiting.map(\.id) == ["b", "a"] && desk.needy)
+    desk.take(.init(session: "a", kind: .done, place: "site", app: "term"), front: "other", now); desk.seen("code")
+    good("one line a session", desk.waiting.map(\.id) == ["a"] && !desk.needy)
+    desk.take(.init(session: "a", kind: .gone, place: "", app: ""), front: "", now); desk.take(.init(session: "c", kind: .done, place: "x", app: "term"), front: "term", now)
+    good("nothing left behind", desk.waiting.isEmpty); Island.shared.notice = nil
+
+    // Files, in a folder of their own.
+    let bin = URL(fileURLWithPath: folder + "/files-\(UUID().uuidString)"); try? FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
+    func make(_ name: String, _ type: UTType, _ clear: Bool, _ turn: Int = 1) -> URL {
+        let c = CGContext(data: nil, width: 400, height: 200, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: (clear ? CGImageAlphaInfo.premultipliedLast : .noneSkipLast).rawValue)!
+        if !clear { c.setFillColor(CGColor(red: 0.9, green: 0.4, blue: 0.1, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: 400, height: 200)) }
+        let url = bin.appendingPathComponent(name), to = CGImageDestinationCreateWithURL(url as CFURL, type.identifier as CFString, 1, nil)!
+        CGImageDestinationAddImage(to, c.makeImage()!, [kCGImagePropertyOrientation: turn, kCGImagePropertyGPSDictionary: [kCGImagePropertyGPSLatitude: 34.1, kCGImagePropertyGPSLatitudeRef: "N"] as [CFString: Any]] as [CFString: Any] as CFDictionary)
+        CGImageDestinationFinalize(to); return url
+    }
+    func facts(_ url: URL) -> [CFString: Any] { CGImageSourceCreateWithURL(url as CFURL, nil).flatMap { CGImageSourceCopyPropertiesAtIndex($0, 0, nil) as? [CFString: Any] } ?? [:] }
+    do {
+        let heic = make("IMG_1.heic", .heic, false, 6), png = make("clear.png", .png, true), before = try Data(contentsOf: heic)
+        let one = try Files.jpg(heic), two = try Files.jpg(heic), flat = try Files.jpg(png)
+        good("heic to jpg, right way up", one.lastPathComponent == "IMG_1.jpg" && facts(one)[kCGImagePropertyPixelWidth] as? Int == 200 && facts(one)[kCGImagePropertyPixelHeight] as? Int == 400)
+        good("place left out", facts(heic)[kCGImagePropertyGPSDictionary] != nil && facts(one)[kCGImagePropertyGPSDictionary] == nil)
+        good("never overwrites", try two.lastPathComponent == "IMG_1 2.jpg" && Data(contentsOf: heic) == before)
+        good("see-through turns white", NSBitmapImageRep(data: try Data(contentsOf: flat))?.colorAt(x: 10, y: 10)?.usingColorSpace(.sRGB).map { $0.redComponent > 0.98 && $0.blueComponent > 0.98 } == true)
+        let book = try Files.pdf([heic, png]), longer = try Files.pdf([book, png])
+        good("one pdf from many", PDFDocument(url: book)?.pageCount == 2 && PDFDocument(url: longer)?.pageCount == 3 && PDFDocument(url: book)?.page(at: 0).map { $0.bounds(for: .mediaBox).height > $0.bounds(for: .mediaBox).width } == true, book.lastPathComponent)
+        let sub = bin.appendingPathComponent("sub"); try FileManager.default.createDirectory(at: sub, withIntermediateDirectories: true); try Data("x".utf8).write(to: sub.appendingPathComponent("clear.png"))
+        let zip = try Files.zip([png, sub.appendingPathComponent("clear.png"), sub]), p = Process(), pipe = Pipe()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/zipinfo"); p.arguments = ["-1", zip.path]; p.standardOutput = pipe; try p.run()
+        let names = Set(String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).split(separator: "\n").map(String.init))
+        good("zip keeps both of the same name", names.isSuperset(of: ["clear.png", "clear 2.png", "sub/clear.png"]) && !names.contains { $0.contains("__MACOSX") }, names.sorted())
+        good("only what fits", Files.works(.jpg, [heic]) && !Files.works(.jpg, [one]) && !Files.works(.pdf, [zip]) && !Files.works(.pdf, [book]) && Files.works(.pdf, [book, longer]))
+        good("nothing half-made", try FileManager.default.contentsOfDirectory(atPath: bin.path).allSatisfy { !$0.hasPrefix(".pip-") })
+        try? FileManager.default.removeItem(at: bin)
+    } catch { good("files", false, error) }
+
     // Widgets and layouts.
     good("widgets share rows", Widget.rows([.event, .music, .usage, .timer], { _ in true }) == [[.event], [.music], [.usage, .timer]]
          && Widget.rows([.date, .weather, .battery, .usage], { $0 != .weather }) == [[.date, .battery], [.usage]] && Widget.rows([.tasks], { _ in false }).isEmpty)
@@ -229,5 +275,8 @@ import SwiftUI
     good("checking leaves settings alone", Settings.shared.widgets == chosen)
     Agenda.shared.next = nil; Tasks.shared.show([]); island.page = .settings; shot("settings"); island.page = .downloads; shot("downloads"); island.page = .clips; shot("clips-empty"); Clips.shared.show(page); shot("clips"); Clips.shared.clear(); island.page = .shelf; shot("shelf")
     ["/Applications/Spotify.app", "/Applications/Raycast.app"].forEach { island.hold(URL(fileURLWithPath: $0)) }; shot("held")
+    Workbench.shared.picked = [island.shelf[0].id]; shot("held-picked"); Workbench.shared.reset()
+    Agents.shared.take(.init(session: "b", kind: .done, place: "laplace-next", app: "com.apple.Terminal"), front: "", Date()); Agents.shared.take(.init(session: "a", kind: .needs, place: "Pip App", app: "com.apple.Terminal"), front: "", Date())
+    island.page = .home; island.notice = nil; shot("agents"); island.open = false; shot("agents-closed"); Agents.shared.clear(); island.open = true
     island.shelf = []; island.open = false; shot("playing"); Music.shared.track = nil; shot("idle"); island.countdown(25); shot("timer"); island.cancel()
 }

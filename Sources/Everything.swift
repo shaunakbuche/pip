@@ -186,7 +186,9 @@ struct EverythingView: View {
 
     private var notch: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if Glass.ready { flip("Liquid Glass", $settings.glass); Divider() }
+            if Glass.ready { flip("Liquid Glass", $settings.glass) }
+            flip("Tell me when Claude is done or needs me", $settings.agents)
+            Divider()
             Text("On the home page, from the top").foregroundColor(.secondary)
             ForEach(settings.widgets.compactMap(Widget.init)) { kind in
                 HStack(spacing: 8) {

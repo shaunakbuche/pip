@@ -26,6 +26,7 @@ final class Settings: ObservableObject {
     @Published var wheelRunning: Bool { didSet { save(wheelRunning, "wheelRunning") } }
     @Published var untilDate: Date { didSet { save(untilDate, "untilDate") } }
     @Published var glass: Bool { didSet { save(glass, "glass") } }
+    @Published var agents: Bool { didSet { save(agents, "agents") } }
     @Published var zoning: Bool { didSet { save(zoning, "zoning") } }
     @Published var widgets: [String] { didSet { save(widgets, "widgets") } }   // The home page's, from the top.
     @Published var layouts: [Layout] { didSet { if let data = try? JSONEncoder().encode(layouts) { save(data, "layouts") } } }
@@ -39,7 +40,7 @@ final class Settings: ObservableObject {
         d.register(defaults: ["wallpaper": true, "piano": true, "gestures": false, "tidy": true, "painting": "auto", "weather": "real",
                               "album": true, "lyrics": true, "agenda": true, "desktop": true, "clips": true,
                               "beat": true, "moon": true, "plaque": "title", "untilName": "", "throwing": true, "dictate": true, "asking": true, "wheel": true, "wheelRunning": false,
-                              "glass": true, "zoning": true])
+                              "glass": true, "zoning": true, "agents": true])
         wallpaper = d.bool(forKey: "wallpaper")
         piano = d.bool(forKey: "piano")
         gestures = d.bool(forKey: "gestures")
@@ -62,6 +63,7 @@ final class Settings: ObservableObject {
         wheelRunning = d.bool(forKey: "wheelRunning")
         glass = d.bool(forKey: "glass")
         zoning = d.bool(forKey: "zoning")
+        agents = d.bool(forKey: "agents")
         widgets = d.stringArray(forKey: "widgets") ?? Widget.first.map(\.rawValue)
         layouts = d.data(forKey: "layouts").flatMap { try? JSONDecoder().decode([Layout].self, from: $0) } ?? Layout.first
         untilDate = d.object(forKey: "untilDate") as? Date ?? Date().addingTimeInterval(7 * 86400)

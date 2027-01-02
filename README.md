@@ -24,7 +24,9 @@ Rest the pointer on the notch to open it.
 - Widgets you choose and reorder: music, usage, timer, tasks, next event, date, weather and battery
 - Liquid Glass on macOS 26. It's black on older versions, and always black while closed, to match the real notch.
 - The next calendar event, with a button to join its call
-- A shelf for files, and the last 20 things you copied
+- A shelf for files, with buttons to AirDrop, zip, or save them as JPG or PDF. Originals are never changed, and JPG copies leave out where a photo was taken.
+- A word when Claude Code finishes or needs you, with a button to get back to it
+- The last 20 things you copied
 - Song lyrics beside it, and a green glow when the charger goes in
 
 ## Everywhere else
@@ -71,7 +73,17 @@ macOS asks for these the first time. Pip works without them, minus the feature.
 | Input Monitoring | Keyboard sounds and holding Fn to dictate |
 | Camera | Hand gestures |
 
-The app is signed for local use only, so macOS may ask again after each rebuild.
+Run `./make-signing-key.sh` once before building, and macOS keeps these permissions when you update Pip. It makes a certificate that only signs Pip on your Mac. Without it, macOS asks again after each rebuild.
+
+## Claude alerts
+
+Pip hears from Claude Code through its [hooks](https://code.claude.com/docs/en/hooks). Add this to `hooks` in `~/.claude/settings.json`, for each of `Stop`, `StopFailure`, `Interrupt`, `SessionEnd`, `UserPromptSubmit` and `Notification`:
+
+```json
+[{ "hooks": [{ "type": "command", "command": "/Applications/Pip.app/Contents/MacOS/Pip --agent-event || true", "async": true }] }]
+```
+
+Only the folder's name, the session's id and the app it runs in are passed on, never what you or Claude wrote.
 
 ## Privacy
 

@@ -163,7 +163,7 @@ struct IslandView: View {
         case .tasks: return CGSize(width: most.width, height: 246)
         case .home:
             let rows = Widget.now, open = Tasks.shared.open.count
-            let tall = rows.reduce(0) { $0 + Widget.height($1, tasks: open) } + CGFloat(max(0, rows.count - 1)) * Widget.gap(rows.count)
+            let alerts = CGFloat(min(2, Agents.shared.waiting.count)) * 26, tall = (alerts > 0 ? alerts + 8 : 0) + rows.reduce(0) { $0 + Widget.height($1, tasks: open) } + CGFloat(max(0, rows.count - 1)) * Widget.gap(rows.count)
             return CGSize(width: most.width, height: min(most.height, max(206, notch.height + 28 + tall)))
         default: return CGSize(width: most.width, height: 206)
         }
@@ -177,12 +177,13 @@ struct IslandView: View {
     @ObservedObject var filed = Filed.shared
     @ObservedObject var agenda = Agenda.shared
     @ObservedObject var tasks = Tasks.shared
+    @ObservedObject var agents = Agents.shared
     @ObservedObject var outside = Outside.shared
     @State private var paused = SorterLink.flag("paused", false)
     @State private var naming = SorterLink.flag("naming", true)
     @State private var atLogin = SMAppService.mainApp.status == .enabled
 
-    private var compact: Bool { usage.main != nil || music.playing || island.ends != nil || !island.shelf.isEmpty }
+    private var compact: Bool { usage.main != nil || music.playing || island.ends != nil || !island.shelf.isEmpty || !agents.waiting.isEmpty }
     private var size: CGSize {
         if island.open { return Self.openSize(notch) }
         if island.notice != nil { return CGSize(width: max(notch.width + 100, 330), height: notch.height + 36) }
@@ -240,7 +241,10 @@ struct IslandView: View {
     private var wings: some View {
         HStack {
             Group {
-                if music.playing { cover(21) }
+                if let first = agents.waiting.first {
+                    Image(systemName: agents.needy ? "hand.raised.fill" : first.event.icon).foregroundColor(agents.needy || first.event.kind == .failed ? Color(red: 1, green: 0.72, blue: 0.3) : Color(red: 0.45, green: 0.88, blue: 0.72))
+                }
+                else if music.playing { cover(21) }
                 else if island.ends != nil { Image(systemName: "timer") }
                 else if !island.shelf.isEmpty { Image(systemName: "tray.fill") }
                 else if let row = usage.main { Dial(used: row.used, size: 15, line: 3) }
@@ -287,7 +291,7 @@ struct IslandView: View {
                 switch island.page {
                 case .home: home
                 case .tasks: TasksView(still: still).padding(.horizontal, -8).padding(.bottom, -4)
-                case .shelf: shelf
+                case .shelf: ShelfView(still: still).padding(.horizontal, -4).padding(.bottom, -6)
                 case .clips: ClipsView(still: still).padding(.horizontal, -8).padding(.bottom, -6)
                 case .downloads: downloads
                 case .settings: options
@@ -324,6 +328,7 @@ struct IslandView: View {
     private var home: some View {
         let rows = Widget.now
         return VStack(spacing: Widget.gap(rows.count)) {
+            if !agents.waiting.isEmpty { VStack(spacing: 0) { ForEach(agents.waiting.prefix(2)) { AgentRow(item: $0) } } }
             if rows.isEmpty {
                 Text("Choose what shows here from Pip's menu bar button, under Notch.").font(.system(size: 12)).foregroundColor(.white.opacity(0.7))
             }
@@ -426,43 +431,6 @@ struct IslandView: View {
     private func control(_ icon: String, _ size: CGFloat, _ command: Music.Command, _ name: String) -> some View {
         Button { music.send(command) } label: { Image(systemName: icon).font(.system(size: size)).frame(width: 32, height: 36) }
             .buttonStyle(Press()).help(name).accessibilityLabel(name)
-    }
-
-    private var shelf: some View {
-        Group {
-            if island.shelf.isEmpty {
-                VStack(spacing: 6) {
-                    Image(systemName: "tray.and.arrow.down").font(.system(size: 24))
-                    Text("Drop files here, then drag them out anywhere").font(.system(size: 12))
-                }
-                .foregroundColor(.white.opacity(0.7))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.white.opacity(island.targeted ? 0.8 : 0.25), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])))
-            } else {
-                HStack(spacing: 10) {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 10) {
-                            ForEach(island.shelf) { item in
-                                VStack(spacing: 4) {
-                                    Image(nsImage: item.icon).resizable().frame(width: 52, height: 52)
-                                    Text(item.name).font(.system(size: 10)).lineLimit(2).truncationMode(.middle).multilineTextAlignment(.center)
-                                }
-                                .frame(width: 76)
-                                .contentShape(Rectangle())
-                                .onDrag { item.url.map { NSItemProvider(object: $0 as NSURL) } ?? NSItemProvider() }
-                                .onTapGesture(count: 2) { if let url = item.url { NSWorkspace.shared.open(url) } }
-                                .help(item.name)
-                            }
-                        }
-                    }
-                    Button { island.shelf = [] } label: {
-                        Text("Clear").font(.system(size: 12, weight: .medium)).padding(.horizontal, 12).frame(height: 28)
-                            .background(Capsule().fill(Color.white.opacity(0.14)))
-                    }
-                    .buttonStyle(Press()).help("Lets go of these. The files stay where they are.")
-                }
-            }
-        }
     }
 
     private var downloads: some View {

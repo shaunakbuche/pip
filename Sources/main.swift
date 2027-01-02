@@ -43,6 +43,8 @@ final class Delegate: NSObject, NSApplicationDelegate {
         Keys.shared.start()
         Lyrics.shared.start()
         Agenda.shared.start()
+        Agents.shared.start()
+        s.$agents.sink { if !$0 { Agents.shared.clear() } }.store(in: &bag)
         MenuStrip.shared.start()
         Charger.shared.start()
         s.$clips.removeDuplicates().sink { $0 ? Clips.shared.start() : Clips.shared.stop() }.store(in: &bag)
@@ -71,6 +73,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
 }
 
 let arguments = CommandLine.arguments
+if arguments.contains("--agent-event") { Agents.pass() }   // First, so Claude never waits on the rest of Pip.
 func option(_ name: String) -> String? {
     arguments.firstIndex(of: name).flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil }
 }
