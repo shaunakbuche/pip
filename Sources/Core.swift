@@ -25,6 +25,10 @@ final class Settings: ObservableObject {
     @Published var wheel: Bool { didSet { save(wheel, "wheel") } }
     @Published var wheelRunning: Bool { didSet { save(wheelRunning, "wheelRunning") } }
     @Published var untilDate: Date { didSet { save(untilDate, "untilDate") } }
+    @Published var glass: Bool { didSet { save(glass, "glass") } }
+    @Published var zoning: Bool { didSet { save(zoning, "zoning") } }
+    @Published var widgets: [String] { didSet { save(widgets, "widgets") } }   // The home page's, from the top.
+    @Published var layouts: [Layout] { didSet { if let data = try? JSONEncoder().encode(layouts) { save(data, "layouts") } } }
     @Published var wheelApps: [String] { didSet { save(wheelApps, "wheelApps") } }   // Bundle ids, clockwise from the top.
 
     private func save(_ value: Any, _ key: String) { UserDefaults.standard.set(value, forKey: key) }
@@ -34,7 +38,8 @@ final class Settings: ObservableObject {
         // Gestures start off: they keep the camera and its green light on.
         d.register(defaults: ["wallpaper": true, "piano": true, "gestures": false, "tidy": true, "painting": "auto", "weather": "real",
                               "album": true, "lyrics": true, "agenda": true, "desktop": true, "clips": true,
-                              "beat": true, "moon": true, "plaque": "title", "untilName": "", "throwing": true, "dictate": true, "asking": true, "wheel": true, "wheelRunning": false])
+                              "beat": true, "moon": true, "plaque": "title", "untilName": "", "throwing": true, "dictate": true, "asking": true, "wheel": true, "wheelRunning": false,
+                              "glass": true, "zoning": true])
         wallpaper = d.bool(forKey: "wallpaper")
         piano = d.bool(forKey: "piano")
         gestures = d.bool(forKey: "gestures")
@@ -55,13 +60,18 @@ final class Settings: ObservableObject {
         asking = d.bool(forKey: "asking")
         wheel = d.bool(forKey: "wheel")
         wheelRunning = d.bool(forKey: "wheelRunning")
+        glass = d.bool(forKey: "glass")
+        zoning = d.bool(forKey: "zoning")
+        widgets = d.stringArray(forKey: "widgets") ?? Widget.first.map(\.rawValue)
+        layouts = d.data(forKey: "layouts").flatMap { try? JSONDecoder().decode([Layout].self, from: $0) } ?? Layout.first
         untilDate = d.object(forKey: "untilDate") as? Date ?? Date().addingTimeInterval(7 * 86400)
         wheelApps = d.stringArray(forKey: "wheelApps") ?? Wheel.first
     }
 }
 
-/// A window that never takes focus and may sit over the menu bar.
+/// A window that may sit over the menu bar and only takes the keyboard while `takesKeys` is on.
 final class GlassPanel: NSPanel {
+    var takesKeys = false
     init(frame: NSRect, level: NSWindow.Level, behavior: NSWindow.CollectionBehavior) {
         super.init(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         isOpaque = false
@@ -73,7 +83,7 @@ final class GlassPanel: NSPanel {
         self.level = level
         collectionBehavior = behavior
     }
-    override var canBecomeKey: Bool { false }
+    override var canBecomeKey: Bool { takesKeys }
     override var canBecomeMain: Bool { false }
     override func constrainFrameRect(_ rect: NSRect, to screen: NSScreen?) -> NSRect { rect }
 }

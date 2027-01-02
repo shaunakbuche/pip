@@ -148,7 +148,7 @@ struct ClipsView: View {
             VStack(spacing: 6) {
                 if still { rows.frame(height: 114, alignment: .top).clipped() } else { ScrollView(showsIndicators: false) { rows } }
                 HStack {
-                    Text("Click to copy, then paste").foregroundColor(.white.opacity(0.6))
+                    Text("Click to copy, then paste").foregroundColor(.white.opacity(0.75))
                     Spacer()
                     Button { clips.clear() } label: { Text("Clear all").foregroundColor(.white.opacity(0.85)) }.buttonStyle(Press())
                 }
@@ -171,13 +171,13 @@ struct ClipsView: View {
                 HStack(spacing: 8) {
                     Group {
                         if let picture = clip.picture { Image(nsImage: picture).resizable().aspectRatio(contentMode: .fit).cornerRadius(3) }
-                        else { Image(systemName: clip.kind == .link ? "link" : "text.alignleft").font(.system(size: 11)).foregroundColor(.white.opacity(0.6)) }
+                        else { Image(systemName: clip.kind == .link ? "link" : "text.alignleft").font(.system(size: 11)).foregroundColor(.white.opacity(0.75)) }
                     }
                     .frame(width: 22, height: 20)
                     Text(clip.title).font(.system(size: 12)).lineLimit(1).truncationMode(clip.kind == .files ? .middle : .tail)
                     Spacer(minLength: 6)
                     Text(copied == clip.id ? "Copied" : clip.app).font(.system(size: 11)).lineLimit(1).fixedSize()
-                        .foregroundColor(copied == clip.id ? Color(red: 0.45, green: 0.88, blue: 0.72) : .white.opacity(0.55))
+                        .foregroundColor(copied == clip.id ? Color(red: 0.45, green: 0.88, blue: 0.72) : .white.opacity(0.75))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }

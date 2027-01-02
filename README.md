@@ -20,6 +20,9 @@ Pip turns a MacBook's notch and wallpaper into something worth looking at. It's 
 Rest the pointer on the notch to open it.
 
 - Music controls, timers and Claude usage limits
+- A to-do list, with the next three on the home page
+- Widgets you choose and reorder: music, usage, timer, tasks, next event, date, weather and battery
+- Liquid Glass on macOS 26. It's black on older versions, and always black while closed, to match the real notch.
 - The next calendar event, with a button to join its call
 - A shelf for files, and the last 20 things you copied
 - Song lyrics beside it, and a green glow when the charger goes in
@@ -28,6 +31,7 @@ Rest the pointer on the notch to open it.
 
 - **App wheel:** hold Option and Shift, point at an app and let go.
 - **Ask the painting:** press Control-Option-A and type a question. Claude answers on the plaque.
+- **Window layouts:** drag a window up to the notch and let go over a part of a layout. Pick which layouts show, or make your own.
 - **Throw windows:** flick a window while dragging it, and it glides to that half, corner or the full screen.
 - **Quiet menu bar:** app menus stay hidden until the pointer goes up there.
 - **Lid piano:** opening the lid plays the start of Für Elise.
@@ -48,6 +52,8 @@ open /Applications/Pip.app
 
 `build/Pip.app/Contents/MacOS/Pip --check <folder>` tests the logic and draws every screen to PNG files in an existing folder.
 
+`--tour` instead of `--check` shows the real notch pages for a few seconds, glass included.
+
 Pip has only been tested on a MacBook Air M2 with macOS 26. The lid features need a MacBook with a lid angle sensor.
 
 ## Permissions
@@ -60,13 +66,14 @@ macOS asks for these the first time. Pip works without them, minus the feature.
 | Calendar | The next event |
 | Location | Rain, snow and the right sunrise |
 | Screen Recording | Moving your windows with the lid, and hearing the drums |
-| Accessibility | Throwing windows |
+| Accessibility | Throwing windows and window layouts |
 | Camera | Hand gestures |
 
 The app is signed for local use only, so macOS may ask again after each rebuild.
 
 ## Privacy
 
+- Tasks are saved on your Mac, in `~/Library/Application Support/Pip/tasks.json`, and never sent.
 - Clipboard history stays in memory and is gone when Pip quits. It skips anything a password manager marks as private.
 - Desktop pictures, sound and camera frames are used in the moment and never saved or sent.
 - Song names go to [lrclib.net](https://lrclib.net) for lyrics.

@@ -34,7 +34,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
         if arguments.contains("--charge") { DispatchQueue.main.asyncAfter(deadline: .now() + 6) { Charger.shared.celebrate(Charger.state().percent) } }
         Sky.shared.start()
         Dressing.shared.start()
-        s.$throwing.removeDuplicates().sink { $0 ? Throw.shared.start() : Throw.shared.stop() }.store(in: &bag)
+        s.$throwing.combineLatest(s.$zoning).map { $0 || $1 }.removeDuplicates().sink { $0 ? Throw.shared.start() : Throw.shared.stop() }.store(in: &bag)
         s.$wheel.removeDuplicates().sink { $0 ? Wheel.shared.start() : Wheel.shared.stop() }.store(in: &bag)
         s.$asking.removeDuplicates().sink { $0 ? Ask.shared.start() : Ask.shared.stop() }.store(in: &bag)
         s.$dictate.removeDuplicates().sink { $0 ? Dictation.shared.start() : Dictation.shared.stop() }.store(in: &bag)
@@ -88,6 +88,20 @@ if let song = option("--lyrics")?.components(separatedBy: "|"), song.count == 3 
         print(song[0], $0.count, "timed lines, first at", $0.first?.at ?? -1); exit(0)
     }
     RunLoop.main.run()
+}
+
+// Shows the real notch pages for a few seconds each, because glass doesn't draw in `--check`. Nothing is saved.
+if arguments.contains("--tour") {
+    NSApplication.shared.setActivationPolicy(.accessory)
+    IslandWindow.shared.start()
+    Music.shared.track = .init(app: "Spotify", title: "A Song", artist: "Some Artist", playing: true, duration: 200, position: 80, at: Date())
+    Usage.shared.rows = [.init(id: "5-hour", used: 30), .init(id: "Weekly", used: 54)]
+    Usage.shared.updated = Date()
+    Tasks.shared.show([.init(title: "Finish the sources page"), .init(title: "Return library books"), .init(title: "Renew passport", done: Date())])
+    let stops: [() -> Void] = [{ IslandWindow.shared.pose(.home) }, { IslandWindow.shared.pose(.tasks) }, { IslandWindow.shared.pose(nil); Island.shared.say("calendar", "AP Calculus review in 5 min", for: 1.5) },
+                               { Zones.shared.demo(.init(layout: 4, zone: 1)) }, { exit(0) }]
+    for (i, stop) in stops.enumerated() { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5 + Double(i) * 1.6, execute: stop) }
+    NSApplication.shared.run()
 }
 
 // Only one Pip at a time.

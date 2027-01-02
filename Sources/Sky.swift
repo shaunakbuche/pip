@@ -31,8 +31,9 @@ final class Sky: NSObject, CLLocationManagerDelegate {
 
     /// Called every few seconds. Looks at the weather every 20 minutes.
     func poll() {
-        guard Settings.shared.wallpaper else { return }
-        hang()
+        let s = Settings.shared
+        guard s.wallpaper || s.widgets.contains(Widget.weather.rawValue) else { return }
+        if s.wallpaper { hang() }
         guard Date().timeIntervalSince(fetched) > 1200 else { return }
         fetched = Date()
         if [.authorized, .authorizedAlways].contains(manager.authorizationStatus) { manager.requestLocation() } else { look() }
@@ -51,23 +52,25 @@ final class Sky: NSObject, CLLocationManagerDelegate {
         let known = place != nil
         guard known || TimeZone.current.identifier == "America/New_York" else { return }
         let lat = String(format: "%.1f", place?.latitude ?? 40.7), lon = String(format: "%.1f", place?.longitude ?? -74.0)
-        guard let url = URL(string: "https://api.open-meteo.com/v1/forecast?latitude=\(lat)&longitude=\(lon)&current=weather_code&daily=sunrise,sunset&timezone=auto&forecast_days=1&timeformat=unixtime") else { return }
+        guard let url = URL(string: "https://api.open-meteo.com/v1/forecast?latitude=\(lat)&longitude=\(lon)&current=weather_code,temperature_2m&temperature_unit=\(Outside.american ? "fahrenheit" : "celsius")&daily=sunrise,sunset&timezone=auto&forecast_days=1&timeformat=unixtime") else { return }
         URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
             guard let data, let sky = Self.read(data) else { return }
             DispatchQueue.main.async {
                 self?.sunrise = sky.rise
                 self?.sunset = sky.set
                 self?.falling = known ? Self.fall(sky.code) : (.none, 0)
-                self?.hang()
+                Outside.shared.code = sky.code
+                Outside.shared.degrees = known ? sky.degrees : nil
+                if Settings.shared.wallpaper { self?.hang() }
             }
         }.resume()
     }
 
-    static func read(_ data: Data) -> (rise: Date, set: Date, code: Int)? {
+    static func read(_ data: Data) -> (rise: Date, set: Date, code: Int, degrees: Int?)? {
         guard let all = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let day = all["daily"] as? [String: Any], let rise = (day["sunrise"] as? [Double])?.first, let set = (day["sunset"] as? [Double])?.first,
-              let code = (all["current"] as? [String: Any])?["weather_code"] as? Int else { return nil }
-        return (Date(timeIntervalSince1970: rise), Date(timeIntervalSince1970: set), code)
+              let now = all["current"] as? [String: Any], let code = now["weather_code"] as? Int else { return nil }
+        return (Date(timeIntervalSince1970: rise), Date(timeIntervalSince1970: set), code, (now["temperature_2m"] as? Double).map { Int($0.rounded()) })
     }
 
     static func fall(_ code: Int) -> (kind: Fall, amount: Double) {

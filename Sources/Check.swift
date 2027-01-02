@@ -108,6 +108,41 @@ import SwiftUI
     let third = ImageRenderer(content: EverythingView(tab: 2) {}.background(Color(red: 0.93, green: 0.94, blue: 0.95)).environment(\.colorScheme, .light)); third.scale = 2
     if let image = third.cgImage { savePNG(image, folder + "/wheel-tab.png") }
 
+    // Tasks, in a file of their own so the real list isn't touched.
+    let list = URL(fileURLWithPath: folder + "/tasks-\(UUID().uuidString).json"), jobs = Tasks(list)
+    jobs.add("  one\n task "); jobs.add("two"); jobs.add("   "); jobs.add("three")
+    good("tasks added", jobs.all.map(\.title) == ["one task", "two", "three"])
+    jobs.toggle(jobs.all[0].id)
+    good("ticked goes last", jobs.sorted.map(\.title) == ["two", "three", "one task"] && Tasks(list).sorted == jobs.sorted)
+    jobs.clearDone(); jobs.remove(jobs.all[0].id)
+    good("tasks saved", Tasks(list).all.map(\.title) == ["three"])
+    try? Data("broken".utf8).write(to: list)
+    good("a broken file is set aside", Tasks(list).all.isEmpty && !FileManager.default.fileExists(atPath: list.path))
+
+    // Widgets and layouts.
+    good("widgets share rows", Widget.rows([.event, .music, .usage, .timer], { _ in true }) == [[.event], [.music], [.usage, .timer]]
+         && Widget.rows([.date, .weather, .battery, .usage], { $0 != .weather }) == [[.date, .battery], [.usage]] && Widget.rows([.tasks], { _ in false }).isEmpty)
+    good("widgets fit", { let worst = Widget.rows([.usage, .event, .timer, .music, .date, .tasks, .battery, .weather], { _ in true })
+        return 32 + 28 + worst.reduce(0) { $0 + Widget.height($1, tasks: 9) } + CGFloat(worst.count - 1) * 10 <= IslandView.most.height }())
+    good("layouts fill the screen", (Layout.first + Layout.more.map(\.1)).allSatisfy { l in
+        let r = l.zones.map { Layout.place($0, in: area) }
+        return r.reduce(0) { $0 + $1.width * $1.height } == area.width * area.height && r.allSatisfy { area.contains($0) }
+    })
+    let half = Layout((1, 1), (1, 2))
+    good("top right is top right", half.zone(at: CGPoint(x: 0.8, y: 0.2)) == 1 && Layout.place(half.zones[1], in: area).minY > 400 && Layout.place(half.zones[1], in: area).minX == 735)
+    let door = Zones.rect(2, CGSize(width: 179, height: 32), in: CGRect(x: 0, y: 0, width: 1470, height: 956))
+    good("picks the zone under the pointer", Zones.pick(CGPoint(x: 735 - 47 + 20, y: door.minY + 40), Array(Layout.first.prefix(2)), door) == .init(layout: 0, zone: 1)
+         && Zones.pick(CGPoint(x: 735, y: door.minY + 40), Array(Layout.first.prefix(2)), door) == nil)
+    good("layouts survive saving", (try? JSONDecoder().decode([Layout].self, from: JSONEncoder().encode(Layout.first))) == Layout.first)
+    Zones.shared.pose(.init(layout: 4, zone: 1))
+    let drop = ImageRenderer(content: ZonesView(still: true).frame(width: 560, height: 150).background(Color(red: 0.45, green: 0.62, blue: 0.80))); drop.scale = 2
+    if let image = drop.cgImage { savePNG(image, folder + "/layouts.png") }
+    Zones.shared.pose(nil)
+    for (tab, name) in [(3, "notch-tab"), (4, "windows-tab")] {
+        let r = ImageRenderer(content: EverythingView(tab: tab) {}.background(Color(red: 0.93, green: 0.94, blue: 0.95)).environment(\.colorScheme, .light)); r.scale = 2
+        if let image = r.cgImage { savePNG(image, folder + "/\(name).png") }
+    }
+
     // The clipboard, on a private one so the real one isn't touched.
     let board = NSPasteboard(name: .init("pip.check.\(UUID().uuidString)")), clips = Clips(board)
     func put(_ words: String, _ extra: [String] = []) {
@@ -165,7 +200,7 @@ import SwiftUI
     // Island pages.
     let notch = CGSize(width: 179, height: 32), island = Island.shared
     func shot(_ name: String) {
-        let view = IslandView(notch: notch, still: true).frame(width: 510, height: 230).background(Color(red: 0.45, green: 0.62, blue: 0.80))
+        let view = IslandView(notch: notch, still: true).frame(width: 510, height: 454).background(Color(red: 0.45, green: 0.62, blue: 0.80))
         let r = ImageRenderer(content: view); r.scale = 2
         if let image = r.cgImage { savePNG(image, folder + "/island-\(name).png") }
     }
@@ -176,7 +211,15 @@ import SwiftUI
     island.notice = .init(icon: "tray.and.arrow.down.fill", text: "Filed in Screenshots"); shot("notice"); island.notice = nil
     island.open = true; shot("empty")
     Music.shared.track = .init(app: "Spotify", title: "A Fairly Long Song Title That Needs Trimming", artist: "Some Artist", playing: true, duration: 200, position: 80, at: Date())
-    shot("home"); Agenda.shared.next = .init(title: "AP Calculus review", start: Date().addingTimeInterval(700), end: Date().addingTimeInterval(4000), call: URL(string: "https://zoom.us/j/1")); shot("event"); Agenda.shared.next = nil; island.page = .settings; shot("settings"); island.page = .downloads; shot("downloads"); island.page = .clips; shot("clips-empty"); Clips.shared.show(page); shot("clips"); Clips.shared.clear(); island.page = .shelf; shot("shelf")
+    shot("home"); Agenda.shared.next = .init(title: "AP Calculus review", start: Date().addingTimeInterval(700), end: Date().addingTimeInterval(4000), call: URL(string: "https://zoom.us/j/1")); shot("event"); Agenda.shared.next = nil; island.page = .tasks; shot("tasks-empty")
+    Tasks.shared.show([.init(title: "Finish the Gattaca sources page"), .init(title: "Email Coach about Saturday, and ask whether the bus leaves from school or the rink"), .init(title: "Return library books"), .init(title: "Renew passport", done: Date())])
+    shot("tasks"); island.page = .home; shot("home-tasks")
+    Agenda.shared.next = .init(title: "AP Calculus review", start: Date().addingTimeInterval(700), end: Date().addingTimeInterval(4000), call: URL(string: "https://zoom.us/j/1"))
+    Outside.shared.degrees = 41; Outside.shared.code = 61
+    let chosen = Settings.shared.widgets
+    IslandView.posed = Widget.allCases; shot("home-all"); IslandView.posed = [.date, .battery, .music]; shot("home-few"); IslandView.posed = []; shot("home-none"); IslandView.posed = nil
+    good("checking leaves settings alone", Settings.shared.widgets == chosen)
+    Agenda.shared.next = nil; Tasks.shared.show([]); island.page = .settings; shot("settings"); island.page = .downloads; shot("downloads"); island.page = .clips; shot("clips-empty"); Clips.shared.show(page); shot("clips"); Clips.shared.clear(); island.page = .shelf; shot("shelf")
     ["/Applications/Spotify.app", "/Applications/Raycast.app"].forEach { island.hold(URL(fileURLWithPath: $0)) }; shot("held")
     island.shelf = []; island.open = false; shot("playing"); Music.shared.track = nil; shot("idle"); island.countdown(25); shot("timer"); island.cancel()
 }

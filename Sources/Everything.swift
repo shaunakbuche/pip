@@ -73,11 +73,15 @@ struct EverythingView: View {
 
     @ObservedObject private var theremin = Theremin.shared
     @State private var tab: Int
+    @State private var making = false
+    @State private var left = 60.0
+    @State private var leftRows = 1
+    @State private var rightRows = 2
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Picker("Show", selection: $tab) { Text("Open").tag(0); Text("Extras").tag(1); Text("Wheel").tag(2) }.pickerStyle(.segmented).labelsHidden()
-            switch tab { case 1: switches; case 2: wheel; default: launcher }
+            Picker("Show", selection: $tab) { Text("Open").tag(0); Text("Extras").tag(1); Text("Notch").tag(3); Text("Windows").tag(4); Text("Wheel").tag(2) }.pickerStyle(.segmented).labelsHidden()
+            switch tab { case 1: switches; case 2: wheel; case 3: notch; case 4: windows; default: launcher }
         }
         .padding(14)
         .frame(width: 334)
@@ -154,7 +158,6 @@ struct EverythingView: View {
             }
             Divider()
             Group {
-                flip("Throw windows to the edges", $settings.throwing)
                 flip("Ask the painting (⌃⌥A)", $settings.asking)
                 flip("Hold Fn to dictate", $settings.dictate)
                 flip("Piano when the lid opens", $settings.piano)
@@ -163,6 +166,86 @@ struct EverythingView: View {
             }
         }
         .font(.system(size: 13))
+    }
+
+    private var notch: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if Glass.ready { flip("Liquid Glass", $settings.glass); Divider() }
+            Text("On the home page, from the top").foregroundColor(.secondary)
+            ForEach(settings.widgets.compactMap(Widget.init)) { kind in
+                HStack(spacing: 8) {
+                    Image(systemName: kind.icon).frame(width: 20, height: 20)
+                    Text(kind.title)
+                    Spacer()
+                    edit("arrow.up", "Move \(kind.title) up") { if let i = settings.widgets.firstIndex(of: kind.rawValue), i > 0 { settings.widgets.swapAt(i, i - 1) } }
+                        .disabled(kind.rawValue == settings.widgets.first)
+                    edit("xmark", "Remove \(kind.title)") { settings.widgets.removeAll { $0 == kind.rawValue } }
+                }
+            }
+            let rest = Widget.allCases.filter { !settings.widgets.contains($0.rawValue) }
+            if !rest.isEmpty {
+                Menu("Add a widget") { ForEach(rest) { kind in Button(kind.title) { settings.widgets.append(kind.rawValue) } } }.controlSize(.small).fixedSize()
+            }
+            Text("Your next event and tasks only show when you have some.").font(.system(size: 11)).foregroundColor(.secondary)
+        }
+        .font(.system(size: 13))
+    }
+
+    private var made: Layout { Layout((left, leftRows), (100 - left, rightRows)) }
+
+    private var windows: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            flip("Throw windows to the edges", $settings.throwing)
+            flip("Layouts by the notch", $settings.zoning)
+            Text("Drag a window up to the notch and let go over a part of a layout.").font(.system(size: 11)).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
+            if settings.zoning {
+                Divider()
+                ForEach(settings.layouts) { layout in
+                    HStack(spacing: 8) {
+                        LayoutPicture(layout: layout, size: CGSize(width: 38, height: 24), ink: .primary)
+                        Text(name(layout)).lineLimit(1)
+                        Spacer()
+                        edit("arrow.up", "Move earlier") { if let i = settings.layouts.firstIndex(of: layout), i > 0 { settings.layouts.swapAt(i, i - 1) } }
+                            .disabled(layout == settings.layouts.first)
+                        edit("xmark", "Remove") { settings.layouts.removeAll { $0.id == layout.id } }
+                    }
+                }
+                let rest = Layout.more.filter { item in !settings.layouts.contains { $0.zones == item.1.zones } }
+                Menu("Add a layout") {
+                    ForEach(rest, id: \.0) { item in Button(item.0) { settings.layouts.append(Layout(copying: item.1)) } }
+                    Divider()
+                    Button("Make your own") { making = true }
+                }
+                .controlSize(.small).fixedSize().disabled(settings.layouts.count >= Layout.limit)
+                if making, settings.layouts.count < Layout.limit {
+                    HStack(alignment: .top, spacing: 12) {
+                        LayoutPicture(layout: made, size: CGSize(width: 84, height: 54), ink: .primary)
+                        VStack(alignment: .leading, spacing: 6) {
+                            Slider(value: $left, in: 20...80, step: 5) { Text("Left width") }.labelsHidden().controlSize(.small).accessibilityLabel("Left width")
+                            Stepper("Left rows: \(leftRows)", value: $leftRows, in: 1...3).controlSize(.small)
+                            Stepper("Right rows: \(rightRows)", value: $rightRows, in: 1...3).controlSize(.small)
+                            HStack {
+                                Button("Add") { settings.layouts.append(made); making = false }
+                                Button("Cancel") { making = false }
+                            }.controlSize(.small)
+                        }
+                        .font(.system(size: 12))
+                    }
+                }
+            }
+        }
+        .font(.system(size: 13))
+    }
+
+    private func name(_ layout: Layout) -> String {
+        if let known = Layout.more.first(where: { $0.1.zones == layout.zones }) { return known.0 }
+        let total = layout.columns.reduce(0) { $0 + $1.width }
+        return layout.columns.map { "\(Int(($0.width / total * 100).rounded()))%" }.joined(separator: " and ")
+    }
+
+    private func edit(_ icon: String, _ name: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) { Image(systemName: icon).font(.system(size: 11, weight: .semibold)).frame(width: 22, height: 20) }
+            .buttonStyle(Press()).help(name).accessibilityLabel(name)
     }
 
     private var wheel: some View {

@@ -1,10 +1,11 @@
 import AppKit
 import ApplicationServices
 
+/// Watches windows being dragged, for the layouts by the notch and for throwing.
 /// Flick a window while dragging it and it glides on: left or right for half the screen, up for all of it, a corner for a quarter.
 final class Throw {
     static let shared = Throw()
-    private struct Held { var window: CGWindowID, pid: pid_t, frame: CGRect }
+    private struct Held { var window: CGWindowID, pid: pid_t, frame: CGRect, moved = false }
     private var held: Held?
     private var trail: [(t: Double, p: CGPoint)] = []
     private var monitors: [Any] = []
@@ -15,7 +16,7 @@ final class Throw {
         guard monitors.isEmpty else { return }
         if let m = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .leftMouseDragged, .leftMouseUp], handler: { [weak self] in self?.mouse($0) }) { monitors.append(m) }
     }
-    func stop() { monitors.forEach(NSEvent.removeMonitor); monitors = []; held = nil }
+    func stop() { monitors.forEach(NSEvent.removeMonitor); monitors = []; held = nil; Zones.shared.begin() }
 
     private func mouse(_ e: NSEvent) {
         let p = NSEvent.mouseLocation
@@ -23,27 +24,45 @@ final class Throw {
         case .leftMouseDown:
             trail = []
             held = Self.window(at: p)
+            Zones.shared.begin()
         case .leftMouseDragged:
             guard held != nil else { return }
             trail.append((e.timestamp, p))
             trail.removeAll { e.timestamp - $0.t > 0.09 }
+            if Settings.shared.zoning { Zones.shared.drag(p) { self.moving() } }
         default:
             guard let h = held else { return }
             held = nil
-            guard let first = trail.first, let last = trail.last, last.t - first.t > 0.015, e.timestamp - last.t < 0.06,
+            if let target = Zones.shared.drop() {
+                if let now = Self.frame(of: h.window), allowed("Allow Pip under Accessibility to place windows") { glide(h.pid, from: now, to: Self.flip(target)) }
+                return
+            }
+            guard Settings.shared.throwing, let first = trail.first, let last = trail.last, last.t - first.t > 0.015, e.timestamp - last.t < 0.06,
                   let now = Self.frame(of: h.window), now.size == h.frame.size, hypot(now.minX - h.frame.minX, now.minY - h.frame.minY) > 12,
                   let screen = NSScreen.screens.first(where: { $0.frame.contains(p) }) else { return }
             // At the very edge macOS does its own tiling.
             guard screen.frame.insetBy(dx: 3, dy: 3).contains(p) else { return }
             let dt = last.t - first.t, speed = CGVector(dx: (last.p.x - first.p.x) / dt, dy: (last.p.y - first.p.y) / dt)
             guard let target = Self.landing(speed, in: screen.visibleFrame) else { return }
-            guard AXIsProcessTrusted() else {
-                Island.shared.say("hand.draw.fill", "Allow Pip under Accessibility to throw windows", for: 6)
-                if !asked { asked = true; AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true] as CFDictionary) }
-                return
-            }
+            guard allowed("Allow Pip under Accessibility to throw windows") else { return }
             glide(h.pid, from: now, to: Self.flip(target))
         }
+    }
+
+    private func allowed(_ request: String) -> Bool {
+        if AXIsProcessTrusted() { return true }
+        Island.shared.say("hand.draw.fill", request, for: 6)
+        if !asked { asked = true; AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true] as CFDictionary) }
+        return false
+    }
+
+    /// Whether the held window itself is following the pointer, and not a selection or a file inside it.
+    private func moving() -> Bool {
+        guard let h = held else { return false }
+        if h.moved { return true }
+        guard let now = Self.frame(of: h.window), now.size == h.frame.size, hypot(now.minX - h.frame.minX, now.minY - h.frame.minY) > 12 else { return false }
+        held?.moved = true
+        return true
     }
 
     /// Where a window flying this fast (points a second, up is positive) comes to rest.
